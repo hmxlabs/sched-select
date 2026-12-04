@@ -1,0 +1,42 @@
+name: Publish to internal Nexus repo
+
+on:
+  push:
+    branches:
+      - main            # runs when a PR is merged into main
+  workflow_dispatch:     # manual re-run (main only, see the job's if)
+
+concurrency:
+  group: publish-nexus
+  cancel-in-progress: false   # never cancel a publish halfway through
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    name: Publish to Nexus
+    if: github.ref == 'refs/heads/main'   # a manual run from another branch would publish that branch
+    runs-on: hmxlabs   # Only internal runners have access to the Nexus repo
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false   # don't leave GITHUB_TOKEN in .git/config on the shared runner
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'   
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Publish
+        run: bash ./publish.sh
+        env:
+          NEXUS_URL: ${{ secrets.NEXUS_URL }}
+          NEXUS_USER: ${{ secrets.NEXUS_USER }}
+          NEXUS_PASSWORD_OP_REF: ${{ secrets.NEXUS_PASSWORD_OP_REF }}
+          OP_SERVICE_ACCOUNT_TOKEN: ${{ secrets.OP_SERVICE_ACCOUNT_TOKEN }}
