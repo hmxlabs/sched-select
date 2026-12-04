@@ -13,7 +13,7 @@
 #local dev
 *.env
 .npmrc
-localsetup.sh
+
 
 # Local build results
 dist/
