@@ -1,0 +1,93 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches: [main]
+
+# No paths filters: a required check that a filter skips stays "pending" and blocks the merge.
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  validate-schedulers:
+    name: Validate schedulers.json
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'   # the script needs 3.10+
+
+      - name: Validate schedulers.json
+        run: python validate_schedulers.py
+
+  version-bumped:
+    name: Version bumped
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Ensure package.json version is greater than main
+        run: |
+          set -euo pipefail
+          PR_VERSION=$(node -p "require('./package.json').version")
+          MAIN_VERSION=$(git show origin/main:package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
+          HIGHEST=$(printf '%s\n%s\n' "$MAIN_VERSION" "$PR_VERSION" | sort -V | tail -1)
+          if [ "$PR_VERSION" = "$MAIN_VERSION" ] || [ "$HIGHEST" != "$PR_VERSION" ]; then
+            echo "::error::Version ${PR_VERSION} must be greater than main's ${MAIN_VERSION}. Run 'npm version patch|minor|major --no-git-tag-version' on your branch and commit."
+            exit 1
+          fi
+          echo "✅ ${MAIN_VERSION} -> ${PR_VERSION}"
+
+  build-and-test:
+    name: Type check, test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'  
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Type check
+        run: npx tsc --noEmit
+
+      - name: Unit tests
+        run: npm test -- --watchAll=false
+
+      - name: Build the library (what publish.sh publishes)
+        run: npm run build
+
+      - name: Verify build outputs match package.json
+        run: |
+          set -euo pipefail
+          for f in $(node -p "const p=require('./package.json'); [p.main, p.module, p.types, 'dist/styles.css'].join(' ')"); do
+            if [ ! -s "$f" ]; then
+              echo "::error::Expected build output '$f' is missing or empty"
+              exit 1
+            fi
+            echo "✅ $f"
+          done
+
+      - name: Smoke test - package loads
+        run: node -e "require('./dist/index.js'); console.log('✅ dist/index.js loads')"
+
+      - name: Check publish contents
+        run: npm pack --dry-run
