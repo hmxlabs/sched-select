@@ -1,4 +1,13 @@
 module.exports = {
+  jest: {
+    configure: {
+      moduleNameMapper: {
+        //react-router 7 lists its entry points only in "exports", which CRA's Jest 27 ignores
+        '^react-router-dom$': '<rootDir>/node_modules/react-router-dom/dist/index.js',
+        '^react-router/dom$': '<rootDir>/node_modules/react-router/dist/development/dom-export.js',
+      },
+    },
+  },
   webpack: {
     configure: (webpackConfig) => {
       return webpackConfig;

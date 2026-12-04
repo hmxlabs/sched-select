@@ -1,9 +1,8 @@
-import React from 'react';
 import { render, screen } from '@testing-library/react';
 import App from './App';
+import questions from './db/questions.json';
 
-test('renders learn react link', () => {
+test('app renders the first question', async () => {
   render(<App />);
-  const linkElement = screen.getByText(/learn react/i);
-  expect(linkElement).toBeInTheDocument();
+  expect(await screen.findByText(questions[0].question)).toBeInTheDocument();
 });
