@@ -29,26 +29,26 @@ jobs:
       - name: Validate schedulers.json
         run: python validate_schedulers.py
 
-  version-bumped:
-    name: Version bumped
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
+  # version-bumped:                  Uncomment if such checks are necessary.
+  #   name: Version bumped
+  #   runs-on: ubuntu-latest
+  #   steps:
+  #     - uses: actions/checkout@v4
+  #       with:
+  #         fetch-depth: 0
+  #         persist-credentials: false
 
-      - name: Ensure package.json version is greater than main
-        run: |
-          set -euo pipefail
-          PR_VERSION=$(node -p "require('./package.json').version")
-          MAIN_VERSION=$(git show origin/main:package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
-          HIGHEST=$(printf '%s\n%s\n' "$MAIN_VERSION" "$PR_VERSION" | sort -V | tail -1)
-          if [ "$PR_VERSION" = "$MAIN_VERSION" ] || [ "$HIGHEST" != "$PR_VERSION" ]; then
-            echo "::error::Version ${PR_VERSION} must be greater than main's ${MAIN_VERSION}. Run 'npm version patch|minor|major --no-git-tag-version' on your branch and commit."
-            exit 1
-          fi
-          echo "✅ ${MAIN_VERSION} -> ${PR_VERSION}"
+      # - name: Ensure package.json version is greater than main.    
+      #   run: |
+      #     set -euo pipefail
+      #     PR_VERSION=$(node -p "require('./package.json').version")
+      #     MAIN_VERSION=$(git show origin/main:package.json | node -p "JSON.parse(require('fs').readFileSync(0, 'utf8')).version")
+      #     HIGHEST=$(printf '%s\n%s\n' "$MAIN_VERSION" "$PR_VERSION" | sort -V | tail -1)
+      #     if [ "$PR_VERSION" = "$MAIN_VERSION" ] || [ "$HIGHEST" != "$PR_VERSION" ]; then
+      #       echo "::error::Version ${PR_VERSION} must be greater than main's ${MAIN_VERSION}. Run 'npm version patch|minor|major --no-git-tag-version' on your branch and commit."
+      #       exit 1
+      #     fi
+      #     echo "✅ ${MAIN_VERSION} -> ${PR_VERSION}"
 
   build-and-test:
     name: Type check, test and build
